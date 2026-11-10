@@ -224,6 +224,9 @@ func (r *Reconciler) setupShootReconciliationFlow(ctx context.Context, b *botani
 		rotationPreparingPhases = sets.New(gardencorev1beta1.RotationPreparing, gardencorev1beta1.RotationPreparingWithoutWorkersRollout)
 		caRotationPreparing     = rotationPreparingPhases.Has(v1beta1helper.GetShootCARotationPhase(b.Shoot.GetInfo().Status.Credentials))
 		saKeyRotationPreparing  = rotationPreparingPhases.Has(v1beta1helper.GetShootServiceAccountKeyRotationPhase(b.Shoot.GetInfo().Status.Credentials))
+
+		caOrSAKeyRotationCompleting = v1beta1helper.GetShootCARotationPhase(b.Shoot.GetInfo().Status.Credentials) == gardencorev1beta1.RotationCompleting ||
+			v1beta1helper.GetShootServiceAccountKeyRotationPhase(b.Shoot.GetInfo().Status.Credentials) == gardencorev1beta1.RotationCompleting
 	)
 
 	var (
@@ -552,22 +555,23 @@ func (r *Reconciler) setupShootReconciliationFlow(ctx context.Context, b *botani
 			SkipIf:       b.Shoot.IsWorkerless || !b.Shoot.HibernationEnabled || b.Shoot.IsSelfHosted(),
 			Dependencies: flow.NewTaskIDs(waitUntilWorkerReady),
 		})
-		// Stale Network resources of a previous networking type are deleted once the worker pools have been rolled
-		// and no Machine uses the previous networking type anymore.
+		// Stale Network resources of a previous networking type are deleted when completing the CA or ServiceAccount key
+		// rotation. The networking type is changed together with starting the rotation, and the rotation can only be
+		// completed once all worker pools have been rolled, i.e., no Node uses the previous networking type anymore.
 		deleteStaleNetworkResources = g.Add(flow.Task{
 			Name: "Deleting stale shoot network plugin resources",
 			Fn: flow.TaskFn(func(ctx context.Context) error {
 				return b.Shoot.Components.Extensions.Network.DeleteStaleResources(ctx)
 			}).RetryUntilTimeout(defaultInterval, defaultTimeout),
-			SkipIf:       b.Shoot.IsWorkerless,
-			Dependencies: flow.NewTaskIDs(reconcileSystemComponents, waitUntilWorkerReady),
+			SkipIf:       b.Shoot.IsWorkerless || !caOrSAKeyRotationCompleting,
+			Dependencies: flow.NewTaskIDs(reconcileSystemComponents),
 		})
 		_ = g.Add(flow.Task{
 			Name: "Waiting until stale shoot network plugin resources are deleted",
 			Fn: func(ctx context.Context) error {
 				return b.Shoot.Components.Extensions.Network.WaitCleanupStaleResources(ctx)
 			},
-			SkipIf:       b.Shoot.IsWorkerless || b.Shoot.HibernationEnabled || flowCtx.skipReadiness,
+			SkipIf:       b.Shoot.IsWorkerless || !caOrSAKeyRotationCompleting || b.Shoot.HibernationEnabled || flowCtx.skipReadiness,
 			Dependencies: flow.NewTaskIDs(deleteStaleNetworkResources),
 		})
 
