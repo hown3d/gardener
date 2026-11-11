@@ -14,7 +14,7 @@ spec:
       DefaultSeccompProfile: true
       MutableShootDomains: true
       VPNBondingModeRoundRobin: true
-      PrometheusHealthChecks: true
+      PrometheusHealthChecks: false
       VictoriaLogsBackend: true
       LiveControlPlaneMigration: true
     controllers:
