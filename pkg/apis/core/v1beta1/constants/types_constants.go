@@ -488,9 +488,6 @@ const (
 	// OperationMigrateCNIStartWithoutWorkersRollout is a constant for an annotation indicating that the migration from
 	// one CNI to another shall be started without rolling out the workers.
 	OperationMigrateCNIStartWithoutWorkersRollout = "migrate-cni-start-without-workers-rollout"
-	// OperationMigrateCNIComplete is a constant for an annotation indicating that the migration from one CNI to another
-	// shall be completed.
-	OperationMigrateCNIComplete = "migrate-cni-complete"
 	// OperationRotateRolloutWorkers is a constant for an annotation triggering the rollout of one or more worker pools
 	// (comma-separated) when the certificate authorities or service account signing key credentials rotation is in
 	// WaitingForWorkersRollout phase.
