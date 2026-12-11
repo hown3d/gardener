@@ -5,6 +5,7 @@
 package helper
 
 import (
+	"encoding/json"
 	"fmt"
 	"slices"
 	"strconv"
@@ -1034,4 +1035,24 @@ func GetNetworkingTypeForWorkerPool(worker string, globalNetworkingType string, 
 		}
 	}
 	return globalNetworkingType
+}
+
+// IsShootUsingOverlay inspects a Shoot Networking providerConfig and returns whether overlay is enabled.
+func IsShootUsingOverlay(network *gardencorev1beta1.Networking) bool {
+	// overlay is enabled by default
+	if network == nil || network.ProviderConfig == nil || len(network.ProviderConfig.Raw) == 0 {
+		return true
+	}
+
+	type networkConfig struct {
+		Overlay struct {
+			Enabled bool `json:"false"`
+		} `json:"overlay"`
+	}
+
+	var conf networkConfig
+	if err := json.Unmarshal(network.ProviderConfig.Raw, &conf); err != nil {
+		return true
+	}
+	return conf.Overlay.Enabled
 }
